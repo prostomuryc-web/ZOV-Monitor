@@ -6,8 +6,8 @@ android {
         applicationId 'ru.murych.zovmonitor'
         minSdk 26
         targetSdk 34
-        versionCode 21
-        versionName '2.1-native'
+        versionCode 22
+        versionName '2.1.1-native'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
