@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="510" height="510" viewBox="0 0 510 510" role="img" aria-label="Стилизованный кот Мурыч в защитной форме на фоне силуэтов дронов">
+<defs><radialGradient id="g"><stop stop-color="#29665c"/><stop offset="1" stop-color="#0b1c2b"/></radialGradient><linearGradient id="u" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#78876e"/><stop offset="1" stop-color="#344b44"/></linearGradient><filter id="sh"><feDropShadow dx="0" dy="9" stdDeviation="8" flood-color="#000" flood-opacity=".35"/></filter></defs>
+<circle cx="255" cy="255" r="236" fill="url(#g)" stroke="#498d80" stroke-width="2" opacity=".98"/>
+<circle cx="255" cy="255" r="190" fill="none" stroke="#58c6a9" stroke-opacity=".22" stroke-width="2"/><circle cx="255" cy="255" r="133" fill="none" stroke="#58c6a9" stroke-opacity=".18" stroke-width="2"/><path d="M255 19v472M19 255h472" stroke="#57c5a5" stroke-opacity=".12"/>
+<!-- stylized drone silhouettes -->
+<g stroke="#e9b46b" stroke-width="8" stroke-linecap="round" fill="none" opacity=".85"><g transform="translate(100 130) rotate(-23)"><path d="M-30-10 30 10M-26 13 26-13"/><circle cx="-31" cy="-16" r="13" stroke-width="4"/><circle cx="31" cy="16" r="13" stroke-width="4"/><circle cx="-30" cy="18" r="13" stroke-width="4"/><circle cx="30" cy="-18" r="13" stroke-width="4"/></g><g transform="translate(402 166) rotate(25) scale(.8)"><path d="M-30-10 30 10M-26 13 26-13"/><circle cx="-31" cy="-16" r="13" stroke-width="4"/><circle cx="31" cy="16" r="13" stroke-width="4"/><circle cx="-30" cy="18" r="13" stroke-width="4"/><circle cx="30" cy="-18" r="13" stroke-width="4"/></g></g>
+<!-- coat torso -->
+<g filter="url(#sh)" stroke="#203633" stroke-width="6" stroke-linejoin="round"><path d="M137 426c5-67 31-114 80-129h84c47 14 67 62 77 129-75 41-168 42-241 0z" fill="url(#u)"/><path d="m213 308 40 48 45-48-15 107-67 1z" fill="#455950"/><path d="M251 352v91" stroke="#263e3a"/><path d="M177 347 145 401l27 17 45-48" fill="#5f7257"/><path d="M337 346 368 403l-28 18-40-56" fill="#5f7257"/></g>
+<!-- patch -->
+<rect x="285" y="362" width="61" height="29" rx="5" fill="#263a32" stroke="#9ab39a" stroke-width="2"/><text x="315" y="380" text-anchor="middle" font-size="14" font-family="Arial" font-weight="800" fill="#e6dfb6">МУРЫЧ</text>
+<!-- cat ears/head -->
+<g stroke="#2e3439" stroke-width="7" stroke-linejoin="round" filter="url(#sh)"><path d="M177 210 184 121 233 165 274 165 324 121 330 210" fill="#a17c63"/><path d="m194 160 4-23 27 31M309 160l-5-23-27 31" fill="#d5a39a" stroke="#774b4a" stroke-width="3"/><ellipse cx="254" cy="234" rx="93" ry="101" fill="#c09b7d"/><path d="M175 238c5-28 15-44 36-54l-14 40 29-19-9 37M333 238c-5-28-15-44-36-54l14 40-29-19 9 37" fill="#a17c63" stroke="none"/><path d="M219 264c5 32 20 57 35 58 16-1 35-30 38-59" fill="#e6c6a5" stroke="none"/></g>
+<!-- cap -->
+<path d="M168 194c1-61 36-90 88-90 52 0 89 30 90 90l-53-12-79 0z" fill="#51654d" stroke="#283f36" stroke-width="6"/><path d="M160 186c56-18 134-19 191 1-3 15-24 23-62 23H214c-28 0-48-6-54-24z" fill="#3b5242" stroke="#283f36" stroke-width="5"/><rect x="241" y="135" width="28" height="29" rx="6" fill="#c0a36f"/><path d="M255 140v18M245 149h20" stroke="#c23f38" stroke-width="5"/>
+<!-- eyes and face -->
+<path d="M210 228q20-14 38 0m20 0q20-14 38 0" stroke="#342f30" stroke-width="7" fill="none" stroke-linecap="round"/><ellipse cx="226" cy="236" rx="6" ry="10" fill="#213f3a"/><ellipse cx="289" cy="236" rx="6" ry="10" fill="#213f3a"/><path d="m245 260 12 11 12-11z" fill="#6c4a4b"/><path d="M257 270v12m0 0q-10 10-19 3m19-3q10 10 19 3" fill="none" stroke="#4b3b38" stroke-width="4" stroke-linecap="round"/><path d="M207 271 169 263m39 20-40 5m135-17 39-8m-38 20 41 5" stroke="#ede0c4" stroke-width="3" stroke-linecap="round"/>
+<!-- compact, stylized black rifle silhouette held across chest -->
+<g transform="translate(118 353) rotate(-12 135 50)" stroke="#1c2528" stroke-width="5" stroke-linejoin="round" fill="#293437"><path d="M20 44h263v17H20z"/><path d="M102 32h111v15H102z"/><path d="M120 59h60l-18 56h-27z"/><path d="M63 61v36l-37 16-12-17 28-23V61"/><path d="M279 48h60v8h-60"/><path d="M218 44l22-21 18 2-23 22"/><rect x="81" y="26" width="39" height="14" rx="2"/></g>
+<!-- green highlight -->
+<path d="M135 442q120 50 240-1" fill="none" stroke="#5dcead" stroke-opacity=".45" stroke-width="4"/>
+</svg>
