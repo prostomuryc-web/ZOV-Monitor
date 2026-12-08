@@ -204,10 +204,27 @@ public class SafeActivity extends Activity {
         if(vibrate)try{Vibrator vib=(Vibrator)getSystemService(VIBRATOR_SERVICE);if(vib!=null&&vib.hasVibrator())vib.vibrate(VibrationEffect.createOneShot(180,VibrationEffect.DEFAULT_AMPLITUDE));}catch(Exception ignored){}
         if(voice)say((s.type.equals("DIG")?"Цифровой сигнал DIG":"Сигнал FPV")+". Частота "+s.freq+" мегагерц. Условный уровень "+level(s.raw)+" из 31.");
     }
+    private String pendingVoice=null;
     private void say(String words){
         try{
-            if(tts==null){tts=new TextToSpeech(this,result->{if(result==TextToSpeech.SUCCESS){ttsReady=true;try{tts.setLanguage(new Locale("ru","RU"));}catch(Exception ignored){}}});return;}
+            if(tts==null){
+                pendingVoice=words;
+                tts=new TextToSpeech(this,result->{
+                    if(result==TextToSpeech.SUCCESS){
+                        ttsReady=true;
+                        try{
+                            tts.setLanguage(new Locale("ru","RU"));
+                            if(pendingVoice!=null){
+                                tts.speak(pendingVoice,TextToSpeech.QUEUE_FLUSH,null,"zov-first");
+                                pendingVoice=null;
+                            }
+                        }catch(Exception ignored){}
+                    }else{setStatus("Голосовой движок недоступен");}
+                });
+                return;
+            }
             if(ttsReady)tts.speak(words,TextToSpeech.QUEUE_FLUSH,null,"zov");
+            else pendingVoice=words;
         }catch(Exception e){setStatus("Ошибка озвучки: "+e.getClass().getSimpleName());}
     }
     private void stop(){if(!scanning)return;try{if(scanner!=null)scanner.stopScan(cb);}catch(Exception ignored){}scanning=false;}
