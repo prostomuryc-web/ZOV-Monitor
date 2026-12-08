@@ -1,19 +1,21 @@
-plugins { id 'com.android.application' }
+plugins {
+    id 'com.android.application'
+}
+
 android {
-    namespace 'ru.murych.zovmonitor'
+    namespace 'org.example.zovmonitor'
     compileSdk 35
+
     defaultConfig {
-        applicationId 'ru.murych.zovmonitor'
-        minSdk 26
-        targetSdk 34
-        versionCode 22
-        versionName '2.1.1-native'
+        applicationId 'org.example.zovmonitor'
+        minSdk 31
+        targetSdk 35
+        versionCode 15
+        versionName '1.5-redesign'
     }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
-    }
-    buildTypes {
-        release { minifyEnabled false }
     }
 }
