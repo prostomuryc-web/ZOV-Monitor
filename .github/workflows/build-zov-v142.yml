@@ -1,0 +1,49 @@
+name: Build ZOV Monitor 1.4.2 (FPV and DIG history)
+on:
+  push:
+    branches:
+      - zov-monitor-142-widget-apk
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout ZOV Monitor only
+        uses: actions/checkout@v4
+      - name: Unpack v1.4.2 source
+        shell: bash
+        run: |
+          mkdir -p zov_build
+          unzip -q -o build-sources/ZOV-Monitor-v1.4.2-source.zip -d zov_build
+          test -f zov_build/app/build.gradle
+      - name: Install Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android 35
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Setup Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Run widget and threshold tests
+        working-directory: zov_build
+        run: |
+          mkdir -p build/historytest
+          javac -encoding UTF-8 -d build/historytest app/src/main/java/org/example/zovmonitor/RecentSignalHistory.java app/src/main/java/org/example/zovmonitor/SignalParser.java app/src/main/java/org/example/zovmonitor/ThresholdRules.java tests/WidgetHistorySelfTest.java tests/ThresholdRulesSelfTest.java
+          java -cp build/historytest org.example.zovmonitor.WidgetHistorySelfTest
+          java -cp build/historytest ThresholdRulesSelfTest
+      - name: Build APK
+        working-directory: zov_build
+        run: gradle --no-daemon :app:assembleDebug --stacktrace
+      - name: Upload ZOV Monitor 1.4.2 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZOV-Monitor-1.4.2-FPV-DIG-Widget-APK
+          path: zov_build/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
