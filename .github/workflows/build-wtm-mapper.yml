@@ -1,0 +1,206 @@
+name: Build WTM Mapper 4 APK
+on:
+  push:
+    branches: [wtm-mapper-build]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Generate isolated WTM Mapper app
+        shell: bash
+        run: |
+          mkdir -p wtm-app/app/src/main/java/fun/murych/wtmmapper wtm-app/app/src/main/res/xml wtm-app/app/src/main/res/values
+          cat > wtm-app/settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = 'WTMMapper4'
+          include ':app'
+          EOF
+          cat > wtm-app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.7.3' apply false }
+          EOF
+          cat > wtm-app/gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx1536m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          EOF
+          cat > wtm-app/app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' }
+          android {
+            namespace 'fun.murych.wtmmapper'
+            compileSdk 35
+            defaultConfig { applicationId 'fun.murych.wtmmapper'; minSdk 26; targetSdk 34; versionCode 1; versionName '0.1.1' }
+            compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+          }
+          EOF
+          cat > wtm-app/app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <queries><package android:name="com.gaijingames.wtm"/></queries>
+            <application android:label="WTM Mapper 4" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity>
+              <service android:name=".GameAccessibilityService" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:label="WTM Mapper 4 — четыре кнопки">
+                <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+                <meta-data android:name="android.accessibilityservice" android:resource="@xml/service"/>
+              </service>
+            </application>
+          </manifest>
+          EOF
+          cat > wtm-app/app/src/main/res/values/strings.xml <<'EOF'
+          <resources><string name="service_description">Переназначение только четырёх действий в War Thunder Mobile</string></resources>
+          EOF
+          cat > wtm-app/app/src/main/res/xml/service.xml <<'EOF'
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:description="@string/service_description"
+              android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:notificationTimeout="50"
+              android:accessibilityFlags="flagRequestFilterKeyEvents|flagRetrieveInteractiveWindows"
+              android:canRetrieveWindowContent="true"
+              android:canRequestFilterKeyEvents="true"
+              android:canPerformGestures="true"/>
+          EOF
+          cat > wtm-app/app/src/main/java/fun/murych/wtmmapper/MainActivity.java <<'EOF'
+          package fun.murych.wtmmapper;
+          import android.app.Activity;
+          import android.accessibilityservice.AccessibilityServiceInfo;
+          import android.content.Intent;
+          import android.os.Bundle;
+          import android.provider.Settings;
+          import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
+          import android.view.Gravity;
+          import android.view.InputDevice;
+          import android.view.KeyEvent;
+          import android.view.MotionEvent;
+          import android.view.accessibility.AccessibilityManager;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+          import android.widget.Toast;
+          import java.util.List;
+          import java.util.Locale;
+          public class MainActivity extends Activity {
+            private TextView status, test;
+            private static final int BG=0xff101927, PANEL=0xff213448, ACCENT=0xff59d5df, WHITE=0xffe8f3fc;
+            private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
+            private TextView text(String t,int sp){TextView v=new TextView(this);v.setText(t);v.setTextSize(sp);v.setTextColor(WHITE);v.setPadding(dp(15),dp(12),dp(15),dp(12));return v;}
+            private Button btn(String s){Button b=new Button(this);b.setText(s);b.setTextAllCaps(false);b.setTextSize(16);b.setTextColor(BG);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ACCENT));return b;}
+            private void add(LinearLayout l,android.view.View v){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(7),0,dp(7));l.addView(v,p);}
+            @Override public void onCreate(Bundle b){
+              super.onCreate(b);
+              getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
+              ScrollView scroll=new ScrollView(this);LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);root.setPadding(dp(15),dp(18),dp(15),dp(18));scroll.addView(root);setContentView(scroll);
+              TextView title=text("WTM MAPPER 4",27);title.setTypeface(null,Typeface.BOLD);title.setTextColor(ACCENT);add(root,title);
+              add(root,text("8BitDo Ultimate C Bluetooth • War Thunder Mobile\nТолько четыре расходника. Остальные стики и кнопки без изменений.",14));
+              add(root,text("↓  Артиллерия\n←  Ремонт\nL + X  Экипаж\n↑  Огнетушитель",18));
+              status=text("",15);add(root,status);
+              Button service=btn("1. Разрешить службу управления");service.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));add(root,service);
+              Button launch=btn("2. ЗАПУСТИТЬ WAR THUNDER");launch.setOnClickListener(v->launchGame());add(root,launch);
+              add(root,text("ТЕСТ КРЕСТОВИНЫ\nНа этом экране нажимай ↑ ↓ ← → и L + X",15));
+              test=text("Ожидаю сигналы джойстика…",15);add(root,test);
+              add(root,text("Ограничение: если крестовина выдаёт только оси HAT, служба специальных возможностей не перехватит её в игре. Эта версия не подменяет 8BitDo на Xbox. Проверяй в тренировке.",13));
+            }
+            @Override protected void onResume(){super.onResume();if(status!=null)status.setText(hasService()?"● Служба включена":"○ Включи службу Android для работы кнопок");}
+            private boolean hasService(){
+              AccessibilityManager am=(AccessibilityManager)getSystemService(ACCESSIBILITY_SERVICE);
+              if(am==null)return false;
+              List<AccessibilityServiceInfo> list=am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK);
+              for(AccessibilityServiceInfo i:list)if(i.getResolveInfo()!=null&&i.getResolveInfo().serviceInfo!=null&&getPackageName().equals(i.getResolveInfo().serviceInfo.packageName)&&GameAccessibilityService.class.getName().equals(i.getResolveInfo().serviceInfo.name))return true;
+              return false;
+            }
+            private void launchGame(){
+              if(!hasService()){Toast.makeText(this,"Сначала включи службу специальных возможностей",Toast.LENGTH_LONG).show();return;}
+              Intent i=getPackageManager().getLaunchIntentForPackage("com.gaijingames.wtm");
+              if(i==null){Toast.makeText(this,"War Thunder Mobile не установлена",Toast.LENGTH_LONG).show();return;}
+              startActivity(i);
+            }
+            @Override public boolean onKeyDown(int code,KeyEvent e){
+              if(code==KeyEvent.KEYCODE_BACK)return super.onKeyDown(code,e);
+              if(test!=null)test.setText("Кнопка: "+KeyEvent.keyCodeToString(code));
+              return true;
+            }
+            @Override public boolean onGenericMotionEvent(MotionEvent e){
+              if(e.isFromSource(InputDevice.SOURCE_JOYSTICK)&&test!=null){
+                float x=e.getAxisValue(MotionEvent.AXIS_HAT_X),y=e.getAxisValue(MotionEvent.AXIS_HAT_Y);
+                if(x!=0||y!=0)test.setText(String.format(Locale.US,"Крестовина HAT_X: %.1f  HAT_Y: %.1f",x,y));
+                return true;
+              }
+              return super.onGenericMotionEvent(e);
+            }
+          }
+          EOF
+          cat > wtm-app/app/src/main/java/fun/murych/wtmmapper/GameAccessibilityService.java <<'EOF'
+          package fun.murych.wtmmapper;
+          import android.accessibilityservice.AccessibilityService;
+          import android.accessibilityservice.GestureDescription;
+          import android.graphics.Path;
+          import android.graphics.Point;
+          import android.os.SystemClock;
+          import android.view.KeyEvent;
+          import android.view.WindowManager;
+          import android.view.accessibility.AccessibilityEvent;
+          public class GameAccessibilityService extends AccessibilityService {
+            private String foreground="";
+            private boolean lDown=false,xConsumed=false;
+            private long lastTap=0;
+            private static final float[] X={1128f/1536f,1225f/1536f,1322f/1536f,1440f/1536f};
+            private static final float Y=638f/709f;
+            @Override public void onAccessibilityEvent(AccessibilityEvent event){
+              if(event==null)return;
+              int t=event.getEventType();
+              if(t==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED||t==AccessibilityEvent.TYPE_WINDOWS_CHANGED){
+                CharSequence s=event.getPackageName();if(s!=null)foreground=s.toString();
+              }
+            }
+            @Override protected boolean onKeyEvent(KeyEvent e){
+              if(e==null)return false;
+              if(!"com.gaijingames.wtm".equals(foreground)){lDown=false;xConsumed=false;return false;}
+              int k=e.getKeyCode(),a=e.getAction();
+              if(k==KeyEvent.KEYCODE_BUTTON_L1){lDown=a==KeyEvent.ACTION_DOWN;return false;}
+              if(k==KeyEvent.KEYCODE_BUTTON_X){
+                if(a==KeyEvent.ACTION_DOWN&&lDown){xConsumed=true;if(e.getRepeatCount()==0)tap(2);return true;}
+                if(a==KeyEvent.ACTION_UP&&xConsumed){xConsumed=false;return true;}return false;
+              }
+              int i=k==KeyEvent.KEYCODE_DPAD_DOWN?0:k==KeyEvent.KEYCODE_DPAD_LEFT?1:k==KeyEvent.KEYCODE_DPAD_UP?3:-1;
+              if(i<0)return false;
+              if(a==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0)tap(i);
+              return true;
+            }
+            private void tap(int i){
+              long now=SystemClock.uptimeMillis();if(now-lastTap<125)return;
+              WindowManager w=(WindowManager)getSystemService(WINDOW_SERVICE);if(w==null)return;
+              Point screen=new Point();w.getDefaultDisplay().getRealSize(screen);
+              if(screen.x<=screen.y)return;
+              Path p=new Path();p.moveTo(X[i]*screen.x,Y*screen.y);
+              GestureDescription.StrokeDescription stroke=new GestureDescription.StrokeDescription(p,0,60);
+              GestureDescription g=new GestureDescription.Builder().addStroke(stroke).build();
+              if(dispatchGesture(g,null,null))lastTap=now;
+            }
+            @Override public void onInterrupt(){foreground="";lDown=false;}
+          }
+          EOF
+      - name: Assemble debug APK
+        working-directory: wtm-app
+        run: gradle :app:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WTM-Mapper-4-debug-APK
+          path: wtm-app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
