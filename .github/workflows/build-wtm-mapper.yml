@@ -104,7 +104,7 @@ jobs:
             private static final int BG=0xff101927, PANEL=0xff213448, ACCENT=0xff59d5df, WHITE=0xffe8f3fc;
             private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
             private TextView text(String t,int sp){TextView v=new TextView(this);v.setText(t);v.setTextSize(sp);v.setTextColor(WHITE);v.setPadding(dp(15),dp(12),dp(15),dp(12));return v;}
-            private Button btn(String s){Button b=new Button(this);b.setText(s);b.setTextAllCaps(false);b.setTextSize(16);b.setTextColor(BG);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ACCENT));return b;}
+            private Button btn(String s){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(16);b.setTextColor(BG);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ACCENT));return b;}
             private void add(LinearLayout l,android.view.View v){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(7),0,dp(7));l.addView(v,p);}
             @Override public void onCreate(Bundle b){
               super.onCreate(b);
