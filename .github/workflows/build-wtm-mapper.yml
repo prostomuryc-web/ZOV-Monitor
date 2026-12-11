@@ -45,7 +45,7 @@ jobs:
           android {
             namespace 'fun.murych.wtmmapper'
             compileSdk 35
-            defaultConfig { applicationId 'fun.murych.wtmmapper'; minSdk 26; targetSdk 34; versionCode 1; versionName '0.1.1' }
+            defaultConfig { applicationId 'fun.murych.wtmmapper'; minSdk 26; targetSdk 34; versionCode 2; versionName '0.2.0' }
             compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
           }
           EOF
@@ -111,16 +111,16 @@ jobs:
               getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
               ScrollView scroll=new ScrollView(this);LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);root.setPadding(dp(15),dp(18),dp(15),dp(18));scroll.addView(root);setContentView(scroll);
               TextView title=text("WTM MAPPER 4",27);title.setTypeface(null,Typeface.BOLD);title.setTextColor(ACCENT);add(root,title);
-              add(root,text("8BitDo Ultimate C Bluetooth • War Thunder Mobile\nТолько четыре расходника. Остальные стики и кнопки без изменений.",14));
+              add(root,text("8BitDo Ultimate C Bluetooth • War Thunder Mobile\nИсправлена проверка активной игры и добавлен индикатор поверх боя.",14));
               add(root,text("↓  Артиллерия\n←  Ремонт\nL + X  Экипаж\n↑  Огнетушитель",18));
               status=text("",15);add(root,status);
               Button service=btn("1. Разрешить службу управления");service.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));add(root,service);
               Button launch=btn("2. ЗАПУСТИТЬ WAR THUNDER");launch.setOnClickListener(v->launchGame());add(root,launch);
               add(root,text("ТЕСТ КРЕСТОВИНЫ\nНа этом экране нажимай ↑ ↓ ← → и L + X",15));
               test=text("Ожидаю сигналы джойстика…",15);add(root,test);
-              add(root,text("Ограничение: если крестовина выдаёт только оси HAT, служба специальных возможностей не перехватит её в игре. Эта версия не подменяет 8BitDo на Xbox. Проверяй в тренировке.",13));
+              add(root,text("Во время боя появится маленький индикатор WTM Mapper. При нажатии ↑ ← ↓ он должен показывать название расходника и «касание отправлено». Если ничего не меняется — крестовина, вероятно, передаёт только оси HAT. Эта версия НЕ подменяет геймпад на Xbox.",13));
             }
-            @Override protected void onResume(){super.onResume();if(status!=null)status.setText(hasService()?"● Служба включена":"○ Включи службу Android для работы кнопок");}
+            @Override protected void onResume(){super.onResume();if(status!=null)status.setText((hasService()?"● Служба включена":"○ Включи службу Android для работы кнопок")+"\n"+getSharedPreferences("wtm_mapper_4",MODE_PRIVATE).getString("last_status","Нет событий от кнопок"));}
             private boolean hasService(){
               AccessibilityManager am=(AccessibilityManager)getSystemService(ACCESSIBILITY_SERVICE);
               if(am==null)return false;
@@ -132,6 +132,7 @@ jobs:
               if(!hasService()){Toast.makeText(this,"Сначала включи службу специальных возможностей",Toast.LENGTH_LONG).show();return;}
               Intent i=getPackageManager().getLaunchIntentForPackage("com.gaijingames.wtm");
               if(i==null){Toast.makeText(this,"War Thunder Mobile не установлена",Toast.LENGTH_LONG).show();return;}
+              getSharedPreferences("wtm_mapper_4",MODE_PRIVATE).edit().putBoolean("launch_armed",true).putBoolean("enabled",true).apply();
               startActivity(i);
             }
             @Override public boolean onKeyDown(int code,KeyEvent e){
@@ -151,52 +152,157 @@ jobs:
           EOF
           cat > wtm-app/app/src/main/java/fun/murych/wtmmapper/GameAccessibilityService.java <<'EOF'
           package fun.murych.wtmmapper;
+          
           import android.accessibilityservice.AccessibilityService;
+          import android.accessibilityservice.AccessibilityServiceInfo;
           import android.accessibilityservice.GestureDescription;
+          import android.content.SharedPreferences;
           import android.graphics.Path;
+          import android.graphics.PixelFormat;
           import android.graphics.Point;
+          import android.graphics.Color;
+          import android.os.Handler;
+          import android.os.Looper;
           import android.os.SystemClock;
+          import android.view.Gravity;
           import android.view.KeyEvent;
+          import android.view.View;
           import android.view.WindowManager;
           import android.view.accessibility.AccessibilityEvent;
+          import android.view.accessibility.AccessibilityNodeInfo;
+          import android.widget.TextView;
+          
           public class GameAccessibilityService extends AccessibilityService {
-            private String foreground="";
-            private boolean lDown=false,xConsumed=false;
+            private static final String GAME = "com.gaijingames.wtm";
+            private static final String PREF = "wtm_mapper_4";
+            private static final float[] DEFAULT_X = {1128f/1536f, 1225f/1536f, 1322f/1536f, 1440f/1536f};
+            private static final String[] NAMES = {"Артиллерия", "Ремонт", "Экипаж", "Огнетушитель"};
+            private static final String[] KEYS = {"↓", "←", "L + X", "↑"};
+            private final Handler ui = new Handler(Looper.getMainLooper());
+            private WindowManager wm;
+            private TextView hud;
+            private boolean hudAdded=false, gameVisible=false, lDown=false, xUsed=false;
             private long lastTap=0;
-            private static final float[] X={1128f/1536f,1225f/1536f,1322f/1536f,1440f/1536f};
-            private static final float Y=638f/709f;
-            @Override public void onAccessibilityEvent(AccessibilityEvent event){
-              if(event==null)return;
-              int t=event.getEventType();
-              if(t==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED||t==AccessibilityEvent.TYPE_WINDOWS_CHANGED){
-                CharSequence s=event.getPackageName();if(s!=null)foreground=s.toString();
+            private int events=0;
+            private SharedPreferences prefs(){return getSharedPreferences(PREF, MODE_PRIVATE);}
+            private boolean enabled(){return prefs().getBoolean("enabled",true);}
+            private boolean armed(){return prefs().getBoolean("launch_armed",false);}
+            @Override protected void onServiceConnected() {
+              super.onServiceConnected();
+              AccessibilityServiceInfo info=getServiceInfo();
+              if(info!=null){
+                info.flags|=AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS|AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+                setServiceInfo(info);
+              }
+              wm=(WindowManager)getSystemService(WINDOW_SERVICE);
+              hud=new TextView(this);
+              hud.setTextColor(Color.WHITE);
+              hud.setBackgroundColor(0xd9223042);
+              hud.setTextSize(12);
+              hud.setPadding(12,6,12,6);
+              hud.setText("WTM Mapper • ожидаю крестовину");
+              prefs().edit().putString("last_status","Служба запущена").apply();
+            }
+            @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+              if(e==null || e.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)return;
+              CharSequence raw=e.getPackageName(); if(raw==null)return;
+              String p=raw.toString();
+              if(GAME.equals(p)){
+                gameVisible=true;
+                if(enabled() && armed())show("WTM Mapper активен · нажми крестовину");
+                return;
+              }
+              if("com.android.systemui".equals(p)||p.startsWith("com.miui.")||p.startsWith("com.android.permissioncontroller"))return;
+              if(getPackageName().equals(p)){gameVisible=false;hide();return;}
+              // Only leave a game session when the other package actually owns the active window.
+              AccessibilityNodeInfo root=getRootInActiveWindow();
+              if(root!=null && root.getPackageName()!=null && p.equals(root.getPackageName().toString())){
+                gameVisible=false;
+                prefs().edit().putBoolean("launch_armed",false).apply();
+                hide();
               }
             }
-            @Override protected boolean onKeyEvent(KeyEvent e){
-              if(e==null)return false;
-              if(!"com.gaijingames.wtm".equals(foreground)){lDown=false;xConsumed=false;return false;}
-              int k=e.getKeyCode(),a=e.getAction();
-              if(k==KeyEvent.KEYCODE_BUTTON_L1){lDown=a==KeyEvent.ACTION_DOWN;return false;}
-              if(k==KeyEvent.KEYCODE_BUTTON_X){
-                if(a==KeyEvent.ACTION_DOWN&&lDown){xConsumed=true;if(e.getRepeatCount()==0)tap(2);return true;}
-                if(a==KeyEvent.ACTION_UP&&xConsumed){xConsumed=false;return true;}return false;
+            private boolean inGame(){
+              if(!armed() || !enabled())return false;
+              if(gameVisible)return true;
+              AccessibilityNodeInfo root=getRootInActiveWindow();
+              if(root!=null && root.getPackageName()!=null && GAME.equals(root.getPackageName().toString())){
+                gameVisible=true;return true;
               }
-              int i=k==KeyEvent.KEYCODE_DPAD_DOWN?0:k==KeyEvent.KEYCODE_DPAD_LEFT?1:k==KeyEvent.KEYCODE_DPAD_UP?3:-1;
-              if(i<0)return false;
-              if(a==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0)tap(i);
+              // From "Launch game" until Android reports a real foreground-app change.
+              return armed();
+            }
+            private void show(String text){
+              ui.post(()->{
+                if(hud==null||wm==null)return;
+                hud.setText(text);
+                if(!hudAdded){
+                  WindowManager.LayoutParams p=new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
+                  p.gravity=Gravity.TOP|Gravity.RIGHT;p.x=12;p.y=85;
+                  try{wm.addView(hud,p);hudAdded=true;}catch(Exception ignored){}
+                }
+              });
+            }
+            private void hide(){
+              ui.post(()->{
+                if(hudAdded&&wm!=null&&hud!=null){try{wm.removeView(hud);}catch(Exception ignored){}hudAdded=false;}
+              });
+            }
+            private void status(String msg){
+              prefs().edit().putString("last_status",msg).apply();
+              show("WTM Mapper · "+msg);
+            }
+            @Override protected boolean onKeyEvent(KeyEvent e) {
+              if(e==null || !inGame())return false;
+              int key=e.getKeyCode(),action=e.getAction();
+              if(key==KeyEvent.KEYCODE_BUTTON_L1){
+                lDown=action==KeyEvent.ACTION_DOWN;
+                return false;
+              }
+              if(key==KeyEvent.KEYCODE_BUTTON_X){
+                if(action==KeyEvent.ACTION_DOWN&&lDown){
+                  xUsed=true;if(e.getRepeatCount()==0)onMapping(2,key);
+                  return true;
+                }
+                if(action==KeyEvent.ACTION_UP&&xUsed){xUsed=false;return true;}
+                return false;
+              }
+              int index = key==KeyEvent.KEYCODE_DPAD_DOWN?0:
+                          key==KeyEvent.KEYCODE_DPAD_LEFT?1:
+                          key==KeyEvent.KEYCODE_DPAD_UP?3:-1;
+              if(index<0)return false;
+              if(action==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0)onMapping(index,key);
               return true;
             }
-            private void tap(int i){
-              long now=SystemClock.uptimeMillis();if(now-lastTap<125)return;
-              WindowManager w=(WindowManager)getSystemService(WINDOW_SERVICE);if(w==null)return;
-              Point screen=new Point();w.getDefaultDisplay().getRealSize(screen);
-              if(screen.x<=screen.y)return;
-              Path p=new Path();p.moveTo(X[i]*screen.x,Y*screen.y);
-              GestureDescription.StrokeDescription stroke=new GestureDescription.StrokeDescription(p,0,60);
-              GestureDescription g=new GestureDescription.Builder().addStroke(stroke).build();
-              if(dispatchGesture(g,null,null))lastTap=now;
+            private void onMapping(int index,int code){
+              events++;
+              status(KEYS[index]+" / "+NAMES[index]+" · событие "+events);
+              tap(index);
             }
-            @Override public void onInterrupt(){foreground="";lDown=false;}
+            private void tap(int idx){
+              long now=SystemClock.uptimeMillis();
+              if(now-lastTap<160)return;
+              if(wm==null){status("Ошибка: нет WindowManager");return;}
+              Point screen=new Point();wm.getDefaultDisplay().getRealSize(screen);
+              if(screen.x<=screen.y){status("Разверни игру горизонтально");return;}
+              float x=prefs().getFloat("x"+idx,DEFAULT_X[idx])*screen.x;
+              float y=prefs().getFloat("y"+idx,638f/709f)*screen.y;
+              Path path=new Path();path.moveTo(x,y);
+              GestureDescription.StrokeDescription stroke = new GestureDescription.StrokeDescription(path,0,85);
+              GestureDescription g=new GestureDescription.Builder().addStroke(stroke).build();
+              boolean scheduled=dispatchGesture(g,new GestureResultCallback(){
+                @Override public void onCompleted(GestureDescription gestureDescription){status(KEYS[idx]+" · касание отправлено");}
+                @Override public void onCancelled(GestureDescription gestureDescription){status(KEYS[idx]+" · касание отменено");}
+              },ui);
+              if(scheduled)lastTap=now;
+              else status(KEYS[idx]+" · ошибка отправки касания");
+            }
+            @Override public void onInterrupt(){gameVisible=false;hide();}
+            @Override public void onDestroy(){gameVisible=false;hide();super.onDestroy();}
           }
           EOF
       - name: Assemble debug APK
